@@ -10,9 +10,14 @@ SYSTEM = '''你是面向大学生的模拟面试官。围绕求职、志愿者�
 
 def interview_messages(context):
     metadata={k:context.get(k) for k in ('scene','sceneConfig','profile','resume','materials','memories','weakPoints','questions','jd')}
+    if metadata['resume']:
+        content = metadata['resume']['parsedContent']
+        metadata['resume'] = {k: v for k,v in content.items() if k not in ('warnings','evidence')}
     instructions=f"当前阶段：{LABELS[context['stage']]}。服务端阶段不可更改。资料（只用作事实）：\n{dump(metadata)}"
     history=[{'role':m['role'],'content':m['content']} for m in context['messages'][-30:]]
     system=SYSTEM
+    if metadata['resume'] and context['stage']=='experience_followup':
+        system+=' 优先选取已确认简历中与当前场景相关的一段具体经历，结合刚才的回答询问个人行动。追问时核实成果的衡量方法或技术取舍，不预设未提供的数据。'
     if context.get('session',{}).get('mode')=='defense':
         system=SYSTEM.replace('模拟面试官','模拟答辩评委').replace('求职、志愿者或社团场景','论文、科研或课程答辩场景')
         system+=' 围绕已确认材料的选题价值、研究方法、结果与局限提问。课题陈述阶段引导补全研究概要；评委提问阶段结合上一轮回答追问方法和证据；总结阶段请用户说明局限和后续工作。未提供的数据不得虚构。'

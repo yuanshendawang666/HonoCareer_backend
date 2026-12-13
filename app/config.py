@@ -18,6 +18,7 @@ class Settings:
     deepseek_base_url: str = "https://api.deepseek.com"
     deepseek_model: str = "deepseek-chat"
     llm_timeout: float = 60.0
+    resume_ai_enabled: bool = False
     registration_enabled: bool = True
     max_file_bytes: int = 10 * 1024 * 1024
     allowed_origins: tuple[str, ...] = ("http://localhost:8000", "http://127.0.0.1:8000")
@@ -35,6 +36,7 @@ class Settings:
             deepseek_api_key=os.getenv("DEEPSEEK_API_KEY", ""),
             deepseek_base_url=os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
             deepseek_model=os.getenv("DEEPSEEK_MODEL", "deepseek-chat"),
+            resume_ai_enabled=os.getenv("RESUME_AI_ENABLED", "false").lower() == "true",
             registration_enabled=os.getenv("REGISTRATION_ENABLED", "true").lower() == "true",
             allowed_origins=tuple(x.strip() for x in os.getenv("CORS_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000").split(",") if x.strip()),
         )

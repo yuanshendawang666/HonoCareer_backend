@@ -63,6 +63,8 @@ def import_resume(database,user_id,profile_id,body):
         for field in body.selectedFields:
             if field=='skills':
                 detail['skills']=content.get(field,[])
+            elif field=='internships':
+                detail['internshipExperience']=content.get(field,[])
             elif field=='projects':
                 detail['projectExperience']=[(p['name']+' '+p.get('description','')).strip() for p in content.get(field,[])]
             elif field=='education' and content.get(field):

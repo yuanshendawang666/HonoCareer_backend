@@ -27,3 +27,15 @@ starlette==1.9.0
 typing-inspection==0.4.4
 typing_extensions==4.16.0
 uvicorn==0.54.0
+flatbuffers==26.12.11
+numpy==2.5.5
+onnxruntime==1.32.0
+opencv-python==5.1.0.95
+pillow==13.0.0
+protobuf==7.37.0
+pyclipper==1.4.0
+pypdfium2==5.15.2
+PyYAML==6.0.4
+rapidocr-onnxruntime==1.2.3
+shapely==2.2.0
+six==1.17.0

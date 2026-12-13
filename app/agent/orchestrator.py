@@ -5,7 +5,7 @@ import logging
 from app.agent.prompts import interview_messages
 from app.agent.state_machine import transition
 from app.agent.tools import question_bank, job_description, scorecard
-from app.parsers.resume import extract
+from app.agent.tools.resume_parser import parse_resume
 from app.parsers.defense_material import extract_text
 from app.api.contracts import DefenseContent
 from app.services.common import ServiceError, dump, now, uid
@@ -60,7 +60,7 @@ class Orchestrator:
 
     async def process(self,table,identifier):
         try:
-            async with asyncio.timeout(self.settings.llm_timeout+30):
+            async with asyncio.timeout(self.settings.llm_timeout + (70 if table == 'resumes' else 30)):
                 if table=='responses': await self.process_response(identifier)
                 elif table=='reports': await self.process_report(identifier)
                 elif table=='resumes': await self.process_resume(identifier)
@@ -164,7 +164,7 @@ class Orchestrator:
     async def process_resume(self,resume_id):
         row=self.db.one('SELECT * FROM resumes WHERE id=?',(resume_id,))
         if not row: raise WorkCancelled()
-        result=await asyncio.to_thread(extract,row['file_data'],row['file_name'])
+        result=await parse_resume(row['file_data'], row['file_name'], self.provider, self.settings)
         with self.db.transaction() as db:
             db.execute("UPDATE resumes SET status='review_required',parsed_content=?,error=NULL,updated_at=? WHERE id=? AND status='processing'",(dump(result),now(),resume_id))
 

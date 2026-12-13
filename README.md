@@ -47,6 +47,12 @@ Copy-Item .env.example .env
 
 语音按仓库原有分工由设备端完成 ASR/TTS。后端接收经用户确认的转写文本，并保留 inputMode=voice 与 modality=voice。
 
+## 简历解析
+
+按 requirements.lock.txt 安装依赖后，JPG、JPEG、PNG 和疑似扫描的 PDF 页面自动在本地运行 RapidOCR。DOCX 读取正文和表格。每份文件最多识别 5 个疑似扫描页，单张图片最多 1600 万像素，OCR 子进程超时 45 秒。请展示解析结果中的 warnings 并允许用户修改。
+
+默认通过本地规则提取字段。若需云端结构化，在服务端 .env 中设置 `RESUME_AI_ENABLED=true`、`LLM_PROVIDER=deepseek` 和有效的 `DEEPSEEK_API_KEY` 后重启。开启后，后台在用户确认前向 DeepSeek 发送最多 2 万字符的简历文本，过滤常见大陆手机号和邮箱，仍可能含姓名等个人信息。此开关只控制简历解析。模型失败时回退到本地规则，确认后才能用于面试。现有用户可直接使用原数据库。
+
 ## 目录与职责
 
 ```text
@@ -56,7 +62,7 @@ app/
   db/           SQLite模型、短事务、外键和唯一索引
   agent/        阶段状态机、上下文编排、真实工具、评分校验
   llm/          DeepSeek流适配与显式演示provider
-  parsers/      PDF/Word保守文本提取，缺失资料不虚构
+  parsers/      PDF、Word 文本提取与本地图片 OCR
 tests/          面试端到端、鉴权隔离、幂等、续传和恢复测试
 docs/           中文约定、开发说明与生成的OpenAPI
 scripts/        Schema导出工具
@@ -77,7 +83,7 @@ scripts/        Schema导出工具
 
 采用单实例SQLite和单个uvicorn worker，最多4个并行后台任务。多进程部署前需要任务租约/共享队列与共享限流器。数据库、原文件及本地随机JWT密钥保存在忽略的 `data/`；`.env` 与密钥不提交。生产环境需配置TLS、独立JWT密钥、备份和服务端数据保留策略。
 
-真实云端端到端验收需要项目方DeepSeek Key；测试使用可注入provider及HTTP协议模拟。扫描件OCR、鸿蒙真机语音以及ArkUI-X三端安装编译尚未在本次实现中验收。答辩流程使用本地演示 provider 做集成测试，云端材料结构化与问答仍需有效 Key 验证。
+真实云端端到端验收需要项目方DeepSeek Key；测试使用可注入provider及HTTP协议模拟。鸿蒙真机语音以及ArkUI-X三端安装编译尚未在本次实现中验收。答辩流程使用本地演示 provider 做集成测试，云端材料结构化与问答仍需有效 Key 验证。
 
 ## 答辩接入
 

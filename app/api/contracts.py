@@ -131,7 +131,24 @@ class Project(Contract):
     role: Annotated[str, Field(max_length=120)] = ''
     description: Annotated[str, Field(max_length=5000)] = ''
 
+    startDate: Annotated[str, Field(max_length=30)] = ''
+    endDate: Annotated[str, Field(max_length=30)] = ''
+    techStack: list[Short] = Field(default_factory=list, max_length=20)
+    responsibilities: list[Short] = Field(default_factory=list, max_length=20)
+    achievements: list[Short] = Field(default_factory=list, max_length=20)
+
+class ResumeEvidence(Contract):
+    page: int = Field(ge=1, le=100)
+    text: Annotated[str, Field(min_length=1,max_length=1500)]
+
 class ParsedContent(Contract):
+    evidence: dict[str, ResumeEvidence] = Field(default_factory=dict)
+    internships: list[Short] = Field(default_factory=list, max_length=20)
+    workExperience: list[Short] = Field(default_factory=list, max_length=20)
+    campusExperience: list[Short] = Field(default_factory=list, max_length=20)
+    volunteerExperience: list[Short] = Field(default_factory=list, max_length=20)
+    awards: list[Short] = Field(default_factory=list, max_length=20)
+    competitions: list[Short] = Field(default_factory=list, max_length=20)
     education: list[Education] = Field(default_factory=list, max_length=20)
     projects: list[Project] = Field(default_factory=list, max_length=30)
     skills: list[Short] = Field(default_factory=list, max_length=100)
@@ -139,6 +156,12 @@ class ParsedContent(Contract):
     warnings: list[Short] = Field(default_factory=list, max_length=30)
 
 class ParsedPatchDTO(NonEmptyPatch):
+    internships: list[Short] | None = Field(default=None, max_length=20)
+    workExperience: list[Short] | None = Field(default=None, max_length=20)
+    campusExperience: list[Short] | None = Field(default=None, max_length=20)
+    volunteerExperience: list[Short] | None = Field(default=None, max_length=20)
+    awards: list[Short] | None = Field(default=None, max_length=20)
+    competitions: list[Short] | None = Field(default=None, max_length=20)
     education: list[Education] | None = Field(default=None, max_length=20)
     projects: list[Project] | None = Field(default=None, max_length=30)
     skills: list[Short] | None = Field(default=None, max_length=100)
@@ -146,7 +169,7 @@ class ParsedPatchDTO(NonEmptyPatch):
 
 class ResumeImportDTO(Contract):
     resumeId: Short
-    selectedFields: list[Literal['education','projects','skills','certificates']] = Field(min_length=1, max_length=4)
+    selectedFields: list[Literal['education','projects','skills','certificates','internships']] = Field(min_length=1, max_length=5)
 
 class SceneConfig(Contract):
     topic: Annotated[str, Field(max_length=500)] = ''

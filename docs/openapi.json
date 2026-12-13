@@ -9252,6 +9252,73 @@
       },
       "ParsedContent": {
         "properties": {
+          "evidence": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ResumeEvidence"
+            },
+            "type": "object",
+            "title": "Evidence"
+          },
+          "internships": {
+            "items": {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Internships"
+          },
+          "workExperience": {
+            "items": {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Workexperience"
+          },
+          "campusExperience": {
+            "items": {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Campusexperience"
+          },
+          "volunteerExperience": {
+            "items": {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Volunteerexperience"
+          },
+          "awards": {
+            "items": {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Awards"
+          },
+          "competitions": {
+            "items": {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Competitions"
+          },
           "education": {
             "items": {
               "$ref": "#/components/schemas/Education"
@@ -9305,6 +9372,108 @@
       },
       "ParsedPatchDTO": {
         "properties": {
+          "internships": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Internships"
+          },
+          "workExperience": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workexperience"
+          },
+          "campusExperience": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campusexperience"
+          },
+          "volunteerExperience": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volunteerexperience"
+          },
+          "awards": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Awards"
+          },
+          "competitions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitions"
+          },
           "education": {
             "anyOf": [
               {
@@ -9656,6 +9825,48 @@
             "maxLength": 5000,
             "title": "Description",
             "default": ""
+          },
+          "startDate": {
+            "type": "string",
+            "maxLength": 30,
+            "title": "Startdate",
+            "default": ""
+          },
+          "endDate": {
+            "type": "string",
+            "maxLength": 30,
+            "title": "Enddate",
+            "default": ""
+          },
+          "techStack": {
+            "items": {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Techstack"
+          },
+          "responsibilities": {
+            "items": {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Responsibilities"
+          },
+          "achievements": {
+            "items": {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Achievements"
           }
         },
         "additionalProperties": false,
@@ -10671,6 +10882,29 @@
         ],
         "title": "ReportVO"
       },
+      "ResumeEvidence": {
+        "properties": {
+          "page": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Page"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 1500,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "page",
+          "text"
+        ],
+        "title": "ResumeEvidence"
+      },
       "ResumeImportDTO": {
         "properties": {
           "resumeId": {
@@ -10686,11 +10920,12 @@
                 "education",
                 "projects",
                 "skills",
-                "certificates"
+                "certificates",
+                "internships"
               ]
             },
             "type": "array",
-            "maxItems": 4,
+            "maxItems": 5,
             "minItems": 1,
             "title": "Selectedfields"
           }
@@ -10705,6 +10940,73 @@
       },
       "ResumeParseVO": {
         "properties": {
+          "evidence": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ResumeEvidence"
+            },
+            "type": "object",
+            "title": "Evidence"
+          },
+          "internships": {
+            "items": {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Internships"
+          },
+          "workExperience": {
+            "items": {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Workexperience"
+          },
+          "campusExperience": {
+            "items": {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Campusexperience"
+          },
+          "volunteerExperience": {
+            "items": {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Volunteerexperience"
+          },
+          "awards": {
+            "items": {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Awards"
+          },
+          "competitions": {
+            "items": {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Competitions"
+          },
           "education": {
             "items": {
               "$ref": "#/components/schemas/Education"
