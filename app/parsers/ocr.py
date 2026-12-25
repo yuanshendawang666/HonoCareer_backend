@@ -24,6 +24,36 @@ def recognize(data, pages):
     return json.loads(result.stdout)
 
 
+def _reading_order(rows):
+    """Group near-horizontal boxes and join overlapping fragments once."""
+    boxes = []
+    for points, text, _ in rows or []:
+        xs, ys = zip(*points)
+        boxes.append(((min(ys) + max(ys)) / 2, min(xs), max(xs), max(ys) - min(ys), text))
+    lines = []
+    for box in sorted(boxes):
+        if not lines or box[0] - lines[-1][0][0] > .45 * min(box[3], lines[-1][0][3]):
+            lines.append([])
+        lines[-1].append(box)
+    result = []
+    for line in lines:
+        right, joined = None, ''
+        for _, left, edge, height, text in sorted(line, key=lambda b: b[1]):
+            if right is None or left - right > height * 1.5:
+                if joined:
+                    result.append(joined)
+                joined = text
+            elif left < right:
+                overlap = next((n for n in range(min(len(joined), len(text), 64), 0, -1)
+                                if joined.endswith(text[:n])), 0)
+                joined += text[overlap:] if overlap else ' ' + text
+            else:
+                joined += (' ' if not joined.endswith(('：', ':')) else '') + text
+            right = edge if right is None else max(edge, right)
+        result.append(joined)
+    return '\n'.join(result)
+
+
 def _run(data, pages):
     from io import BytesIO
     import numpy as np
@@ -38,7 +68,7 @@ def _run(data, pages):
         image = ImageOps.exif_transpose(image).convert('RGB')
         image.thumbnail((2200, 2200))
         rows, _ = engine(np.asarray(image))
-        return '\n'.join(row[1] for row in rows or [])[:20000]
+        return _reading_order(rows)[:20000]
 
     if pages is None:
         with Image.open(BytesIO(data), formats=['JPEG', 'PNG']) as image:

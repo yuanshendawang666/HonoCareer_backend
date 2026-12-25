@@ -61,6 +61,12 @@ def import_resume(database,user_id,profile_id,body):
             raise ServiceError(422,'MATERIAL_NOT_CONFIRMED','请先确认简历解析结果')
         content=json.loads(resume['parsed_content']); base=json.loads(profile['base_info']); detail=json.loads(profile['detail'])
         for field in body.selectedFields:
+            if not content.get(field):
+                continue  # Missing resume fields must not erase an existing profile.
+            if field == 'skills' and len(content[field]) > 50:
+                raise ServiceError(422, 'PROFILE_LIMIT', '画像最多支持 50 项技能，请先精简简历')
+            if field == 'projects' and len(content[field]) > 20:
+                raise ServiceError(422, 'PROFILE_LIMIT', '画像最多支持 20 个项目，请先精简简历')
             if field=='skills':
                 detail['skills']=content.get(field,[])
             elif field=='internships':

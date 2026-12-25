@@ -5,10 +5,9 @@ from app.api.contracts import ParsedContent
 from app.services.common import ServiceError, dump, fingerprint, idem_get, idem_put, now, owned, paginate, uid
 
 def view(row,detail=False):
-    result={'resumeId':row['id'],'fileName':row['file_name'],'mimeType':row['mime_type'],'status':row['status'],'createdAt':row['created_at'],'updatedAt':row['updated_at']}
+    result={'resumeId':row['id'],'fileName':row['file_name'],'mimeType':row['mime_type'],'status':row['status'],'error':row['error'],'createdAt':row['created_at'],'updatedAt':row['updated_at']}
     if detail:
         result['parsedContent']=json.loads(row['parsed_content'])
-        result['error']=row['error']
     return result
 
 def upload(database,settings,user_id,name,content,key):
@@ -41,7 +40,7 @@ def get(database,user_id,resource_id):
     with database.transaction() as db: return view(owned(db,'resumes',resource_id,user_id),True)
 
 def listing(database,settings,user_id,limit,cursor):
-    rows=[view(r) for r in database.all('SELECT id,file_name,mime_type,status,created_at,updated_at FROM resumes WHERE user_id=?',(user_id,))]
+    rows=[view(r) for r in database.all('SELECT id,file_name,mime_type,status,error,created_at,updated_at FROM resumes WHERE user_id=?',(user_id,))]
     return paginate(rows,limit,cursor,f'resumes:{user_id}',settings.jwt_secret,('updatedAt','resumeId'))
 
 def parse(database,user_id,resource_id):
@@ -63,9 +62,11 @@ def patch(database,user_id,resource_id,body):
         if row['status'] in ('queued','processing'):
             raise ServiceError(409,'RESOURCE_STATE_CONFLICT','解析中，请等待完成后编辑')
         content=ParsedContent.model_validate({**json.loads(row['parsed_content']),**body.model_dump(exclude_unset=True)}).model_dump()
-        # A replacement array invalidates all original indices for this field.
+        # Editors may resubmit unchanged arrays. Only changed fields lose evidence.
+        old = json.loads(row['parsed_content'])
+        changed = {key for key in body.model_fields_set if old.get(key) != content[key]}
         content['evidence'] = {k:v for k,v in content['evidence'].items()
-                               if k.split('.')[0] not in body.model_fields_set}
+                               if k.split('.')[0] not in changed}
         db.execute("UPDATE resumes SET parsed_content=?,status='review_required',error=NULL,updated_at=? WHERE id=?",(dump(content),now(),resource_id))
         return view(owned(db,'resumes',resource_id,user_id),True)
 

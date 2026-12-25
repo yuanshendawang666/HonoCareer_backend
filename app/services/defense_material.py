@@ -10,8 +10,8 @@ MIMES={'.pdf':'application/pdf','.docx':'application/vnd.openxmlformats-officedo
 
 def view(row,detail=False):
     data={'materialId':row['id'],'fileName':row['file_name'],'mimeType':row['mime_type'],
-          'status':row['status'],'createdAt':row['created_at'],'updatedAt':row['updated_at']}
-    if detail: data.update(parsedContent=json.loads(row['parsed_content']),error=row['error'])
+          'status':row['status'],'error':row['error'],'createdAt':row['created_at'],'updatedAt':row['updated_at']}
+    if detail: data.update(parsedContent=json.loads(row['parsed_content']))
     return data
 
 def upload(database,settings,user_id,name,content,key):
@@ -35,7 +35,7 @@ def get(database,user_id,identifier):
     with database.transaction() as db: return view(owned(db,'defense_materials',identifier,user_id),True)
 
 def listing(database,settings,user_id,limit,cursor):
-    rows=[view(r) for r in database.all('SELECT * FROM defense_materials WHERE user_id=?',(user_id,))]
+    rows=[view(r) for r in database.all('SELECT id,file_name,mime_type,status,error,created_at,updated_at FROM defense_materials WHERE user_id=?',(user_id,))]
     return paginate(rows,limit,cursor,f'materials:{user_id}',settings.jwt_secret,('updatedAt','materialId'))
 
 def parse(database,user_id,identifier):
