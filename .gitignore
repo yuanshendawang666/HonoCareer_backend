@@ -35,3 +35,8 @@ htmlcov/
 .idea/
 .DS_Store
 Thumbs.db
+
+# 图谱与自动化工具产物
+graphify-out/
+app/graphify-out/
+.playwright-mcp/

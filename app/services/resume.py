@@ -1,3 +1,4 @@
+"""简历文件全生命周期服务：处理 PDF/DOCX 上传校验、异步解析、人工编辑、确认与删除。"""
 import hashlib
 import json
 from pathlib import Path
@@ -11,6 +12,7 @@ def view(row,detail=False):
     return result
 
 def upload(database,settings,user_id,name,content,key):
+    """校验 PDF/DOCX 文件头与体积限制并幂等保存原文件至数据库。"""
     name=Path(name.replace('\\','/')).name
     suffix=Path(name).suffix.lower()
     formats={
@@ -37,6 +39,7 @@ def upload(database,settings,user_id,name,content,key):
         return view(owned(db,'resumes',resource_id,user_id))
 
 def get(database,user_id,resource_id):
+    """查询单份简历的完整详情与解析结果。"""
     with database.transaction() as db: return view(owned(db,'resumes',resource_id,user_id),True)
 
 def listing(database,settings,user_id,limit,cursor):
@@ -44,6 +47,7 @@ def listing(database,settings,user_id,limit,cursor):
     return paginate(rows,limit,cursor,f'resumes:{user_id}',settings.jwt_secret,('updatedAt','resumeId'))
 
 def parse(database,user_id,resource_id):
+    """将简历标记为 queued 触发后台本地提取任务，非失败状态下幂等返回原 jobId。"""
     with database.transaction() as db:
         row=owned(db,'resumes',resource_id,user_id)
         if row['job_id'] and row['status']!='failed': return {'jobId':row['job_id'],'status':row['status']}
@@ -52,11 +56,13 @@ def parse(database,user_id,resource_id):
         return {'jobId':job_id,'status':'queued'}
 
 def parse_result(database,user_id,resource_id):
+    """查询简历解析状态与符合 ParsedContent 结构的提取字段。"""
     with database.transaction() as db:
         row=owned(db,'resumes',resource_id,user_id)
         return {'status':row['status'],'jobId':row['job_id'],'error':row['error'],**ParsedContent.model_validate(json.loads(row['parsed_content'])).model_dump()}
 
 def patch(database,user_id,resource_id,body):
+    """允许用户在非解析中状态下修正解析字段，保存后进入待确认状态。"""
     with database.transaction() as db:
         row=owned(db,'resumes',resource_id,user_id)
         if row['status'] in ('queued','processing'):
@@ -71,6 +77,7 @@ def patch(database,user_id,resource_id,body):
         return view(owned(db,'resumes',resource_id,user_id),True)
 
 def confirm(database,user_id,resource_id):
+    """将已解析或已编辑的简历确认为 confirmed，供面试会话与画像导入使用。"""
     with database.transaction() as db:
         row=owned(db,'resumes',resource_id,user_id)
         if row['status'] not in ('review_required','confirmed'):
@@ -79,6 +86,7 @@ def confirm(database,user_id,resource_id):
         return view(owned(db,'resumes',resource_id,user_id),True)
 
 def delete(database,user_id,resource_id):
+    """删除用户拥有的简历记录（不影响已创建会话中的不可变简历快照）。"""
     with database.transaction() as db:
         owned(db,'resumes',resource_id,user_id)
         db.execute('DELETE FROM resumes WHERE id=?',(resource_id,))

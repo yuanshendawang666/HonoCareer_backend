@@ -1,0 +1,35 @@
+@prefix d: <urn:dajian:> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+
+d:Topic a rdfs:Class .
+d:Role a rdfs:Class .
+d:Evidence a rdfs:Class .
+d:requires a rdf:Property ; rdfs:domain d:Topic ; rdfs:range d:Evidence .
+d:examines a rdf:Property ; rdfs:domain d:Role ; rdfs:range d:Evidence .
+
+d:interview_domain a d:Role ; d:examines d:Consistency, d:Latency, d:QueryPlan, d:Tradeoff .
+d:interview_hr a d:Role ; d:examines d:Resolution .
+d:defense_method_judge a d:Role ; d:examines d:Selection .
+d:defense_evidence_judge a d:Role ; d:examines d:Baseline, d:Sampling .
+d:defense_value_judge a d:Role ; d:examines d:Boundary .
+
+d:Cache a rdfs:Class ; rdfs:subClassOf d:Topic ; rdfs:label "缓存" ; d:requires d:Consistency, d:Latency .
+d:Redis a rdfs:Class ; rdfs:subClassOf d:Cache ; rdfs:label "Redis" .
+d:Database a rdfs:Class ; rdfs:subClassOf d:Topic ; rdfs:label "数据库", "SQL" ; d:requires d:QueryPlan .
+d:MySQL a rdfs:Class ; rdfs:subClassOf d:Database ; rdfs:label "MySQL" .
+d:Project a rdfs:Class ; rdfs:subClassOf d:Topic ; rdfs:label "项目", "实践活动" ; d:requires d:Tradeoff .
+d:Collaboration a rdfs:Class ; rdfs:subClassOf d:Topic ; rdfs:label "团队", "协作", "分歧", "冲突" ; d:requires d:Resolution .
+d:Study a rdfs:Class ; rdfs:subClassOf d:Topic ; rdfs:label "研究", "方法", "实验", "方案" ; d:requires d:Selection, d:Boundary .
+d:Prediction a rdfs:Class ; rdfs:subClassOf d:Study ; rdfs:label "预测", "模型", "准确率", "误差" ; d:requires d:Baseline .
+d:Survey a rdfs:Class ; rdfs:subClassOf d:Study ; rdfs:label "问卷", "调研", "访谈" ; d:requires d:Sampling .
+
+d:Consistency a d:Evidence ; rdfs:label "缓存一致性" ; d:marker "双删", "失效策略", "一致性协议", "删除缓存", "更新缓存" ; d:ask "如果用缓存加速读取，数据更新后你会如何避免读到旧值？" .
+d:Latency a d:Evidence ; rdfs:label "性能验证" ; d:marker "毫秒", "P99", "吞吐量", "命中率" ; d:ask "你会用什么指标对比使用缓存前后的表现？" .
+d:QueryPlan a d:Evidence ; rdfs:label "查询计划" ; d:marker "EXPLAIN", "执行计划" ; d:ask "如果查询变慢，你会怎样用执行计划定位瓶颈？" .
+d:Tradeoff a d:Evidence ; rdfs:label "方案取舍" ; d:marker "权衡", "备选方案", "放弃了" ; d:ask "你在这段经历中比较过哪些方案，最终选择的依据是什么？" .
+d:Resolution a d:Evidence ; rdfs:label "分歧处理" ; d:marker "达成共识", "协商", "统一意见" ; d:ask "如果团队成员对优先级有分歧，你会怎样推动大家达成共识？" .
+d:Selection a d:Evidence ; rdfs:label "方法选择" ; d:marker "备选方法", "选择依据", "相比之下" ; d:ask "与其他可选方法相比，你选择当前方法的依据是什么？" .
+d:Baseline a d:Evidence ; rdfs:label "对照基线" ; d:marker "基线", "对照组", "基准模型" ; d:ask "你用什么基线来判断结果是否改善，如何保证比较条件一致？" .
+d:Sampling a d:Evidence ; rdfs:label "样本代表性" ; d:marker "分层抽样", "随机抽样", "样本偏差" ; d:ask "你的样本是如何选取的，可能遗漏了哪些群体？" .
+d:Boundary a d:Evidence ; rdfs:label "适用边界" ; d:marker "不适用", "适用范围", "局限在" ; d:ask "在哪些条件下，你的研究结论可能不再适用？" .

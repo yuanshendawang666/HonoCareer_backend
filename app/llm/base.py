@@ -1,4 +1,4 @@
-"""Provider protocol used by orchestration; injectable for integration tests."""
+"""大模型提供方协议定义：供 Orchestrator 编排调用，并支持在集成测试中注入替身实现。"""
 from typing import AsyncIterator, Protocol
 
 class Provider(Protocol):

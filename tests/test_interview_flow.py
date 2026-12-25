@@ -9,7 +9,8 @@ from tests.conftest import account,profile,session,send,events,wait_for
 def test_complete_interview_all_scenes(client,auth,scene):
     current=session(client,auth,scene)
     identifier=current['sessionId']; transitions=[]; journals=[]
-    for _ in range(10):
+    assert current['isEnded'] is False
+    for _ in range(12):
         response=send(client,auth,identifier)
         journal=events(client,auth,identifier,response['responseId'])
         journals.extend(journal)

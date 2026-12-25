@@ -1,14 +1,18 @@
+"""训练会话全生命周期服务：负责会话幂等创建、快照固化、标题/模式编辑、结束入队评分与取消中止。"""
 import json
+from app.agent.subagents import route_subagent
 from app.services import profile
 from app.services.common import ServiceError, dump, fingerprint, idem_get, idem_put, now, owned, paginate, uid
 
+# 场景英文键到中文标题后缀的映射表
 SCENE_LABELS={'employment':'求职','volunteer':'志愿者','club':'社团','thesis':'论文','research':'科研','course':'课程'}
 
 def view(row,db=None,detail=False):
+    """拼装会话摘要或详情视图，计算结束标志 isEnded，并关联查询报告状态、总分、活跃回复 ID 及快照内容。"""
     snapshot=json.loads(row['profile_snapshot'])
     report=db.execute('SELECT * FROM reports WHERE session_id=?',(row['id'],)).fetchone() if db else None
     result={'sessionId':row['id'],'title':row['title'],'mode':row['mode'],'scene':row['scene'],
-            'status':row['status'],'stage':row['stage'],'modality':row['modality'],
+            'status':row['status'],'stage':row['stage'],'isEnded':row['status']!='active' or row['stage']=='review','modality':row['modality'],
             'profileSnapshotVersion':snapshot['version'],'createdAt':row['created_at'],'startedAt':row['created_at'],
             'updatedAt':row['updated_at'],'endedAt':row['ended_at'],'reportId':report['id'] if report else None,
             'reportStatus':('ready' if report['status']=='completed' else 'failed' if report['status']=='failed' else 'pending') if report else None,
@@ -24,6 +28,7 @@ def view(row,db=None,detail=False):
     return result
 
 def create(database,user_id,body,key):
+    """双键幂等（Idempotency-Key + clientSessionId）创建会话，固化画像/简历/答辩材料快照并生成开场白。"""
     data=body.model_dump(mode='json'); digest=fingerprint(data)
     with database.transaction() as db:
         resource_id=idem_get(db,user_id,'sessions',key,digest)
@@ -60,19 +65,23 @@ def create(database,user_id,body,key):
         first=f'你好，欢迎参加{target}的模拟面试。请先用一分钟介绍自己，重点说明与你申请方向相关的经历，以及你希望在本次面试中展示的优势。'
         if body.mode=='defense':
             first=f'你好，欢迎参加《{target}》的模拟答辩。请先陈述选题背景、研究方法、主要成果及你个人的工作。'
-        db.execute('INSERT INTO messages VALUES (?,?,1,?,?,?,?,?,?,?)',(uid('msg'),resource_id,'assistant','question',first,'text','opening',None,stamp))
+        opening_agent=route_subagent(body.mode,body.scene,'opening',1)
+        db.execute('INSERT INTO messages (id,session_id,seq,role,kind,content,input_mode,stage,audio_id,created_at,agent_id,agent_name) VALUES (?,?,1,?,?,?,?,?,?,?,?,?)',(uid('msg'),resource_id,'assistant','question',first,'text','opening',None,stamp,opening_agent.id,opening_agent.name))
         idem_put(db,user_id,'sessions',key,digest,resource_id)
         return view(owned(db,'sessions',resource_id,user_id),db,True)
 
 def get(database,user_id,resource_id):
+    """获取单条训练会话的完整详情与不可变资料快照。"""
     with database.transaction() as db: return view(owned(db,'sessions',resource_id,user_id),db,True)
 
 def listing(database,settings,user_id,status,limit,cursor,mode='interview'):
+    """按训练模式（interview/defense）与可选状态过滤，分页返回历史会话列表。"""
     with database.transaction() as db:
         rows=[view(dict(r),db) for r in db.execute('SELECT * FROM sessions WHERE user_id=? AND mode=?',(user_id,mode)) if not status or r['status']==status]
     return paginate(rows,limit,cursor,f'sessions:{user_id}:{status}:{mode}',settings.jwt_secret,('updatedAt','sessionId'))
 
 def patch(database,user_id,resource_id,body):
+    """更新会话标题或对话模态（仅进行中会话允许切换文字/语音模态）。"""
     data=body.model_dump(exclude_unset=True)
     with database.transaction() as db:
         row=owned(db,'sessions',resource_id,user_id)
@@ -82,6 +91,7 @@ def patch(database,user_id,resource_id,body):
         return view(owned(db,'sessions',resource_id,user_id),db,True)
 
 def enqueue_report(db,session_id):
+    """在当前事务中创建或重置失败的评分报告任务为 queued，并将状态推进至 generating_report。"""
     report=db.execute('SELECT * FROM reports WHERE session_id=?',(session_id,)).fetchone()
     if not report:
         report_id=uid('rpt')
@@ -94,6 +104,7 @@ def enqueue_report(db,session_id):
     return report_id
 
 def finish(database,user_id,resource_id,reason):
+    """结束会话并入队异步生成评分报告，支持对失败报告幂等重跑。"""
     with database.transaction() as db:
         row=owned(db,'sessions',resource_id,user_id)
         if row['status']=='cancelled': raise ServiceError(409,'SESSION_STATE_CONFLICT','已取消的会话不能生成报告')
@@ -106,6 +117,7 @@ def finish(database,user_id,resource_id,reason):
         return {'status':'generating_report','reportId':report_id}
 
 def cancel(database,user_id,resource_id):
+    """取消进行中的会话，向所有在途回复写入取消错误与 done 事件以中止生成。"""
     from app.services.message import append_event
     with database.transaction() as db:
         row=owned(db,'sessions',resource_id,user_id)
@@ -120,6 +132,7 @@ def cancel(database,user_id,resource_id):
         return {'status':'cancelled','cancelledAt':stamp}
 
 def delete(database,user_id,resource_id):
+    """删除已结束或已取消的会话及其级联消息、事件和报告记录。"""
     with database.transaction() as db:
         row=owned(db,'sessions',resource_id,user_id)
         if row['status'] in ('active','generating_report'):

@@ -1,4 +1,5 @@
-"""A real, curated local question-bank search with scene/stage/tag ranking."""
+"""本地精选面试题库检索工具：按场景、阶段与关键词命中度排序返回最相关的候选问题。"""
+# 预置面试题库，每项结构为 (题目ID, 场景, 阶段, 关键词标签, 题目内容)
 QUESTIONS = [
  ('job-intro','employment','self_introduction','motivation','你为什么选择这个岗位？请结合一段具体经历说明你的优势。'),
  ('job-project','employment','experience_followup','backend api Python Java SQL','请选一个最有代表性的项目，说明你的职责、关键取舍及可量化的结果。'),
@@ -21,7 +22,11 @@ QUESTIONS = [
  ('club-ask','club','candidate_questions','','关于社团的项目、分工或新人培养，你想进一步了解什么？'),
 ]
 
+from app.agent.tracing import traceable
+
+@traceable(run_type='retriever',name='tool.question_bank.search')
 def search(scene,stage,keywords='',used_ids=()):
+    """按场景与阶段过滤题库，结合关键词命中得分和已用惩罚返回前 3 道候选题目。"""
     tokens=[s.lower() for s in keywords.split() if s]
     candidates=[]
     for identifier,item_scene,item_stage,tags,question in QUESTIONS:
@@ -29,4 +34,4 @@ def search(scene,stage,keywords='',used_ids=()):
             score=sum(token in (tags+' '+question).lower() for token in tokens) - (100 if identifier in used_ids else 0)
             candidates.append((score,identifier,question))
     candidates.sort(key=lambda x:(-x[0],x[1]))
-    return [{'questionId':x[1],'question':x[2],'source':'curated_local_bank'} for x in candidates[:2]]
+    return [{'questionId':x[1],'question':x[2],'source':'curated_local_bank'} for x in candidates[:3]]

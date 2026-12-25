@@ -1,4 +1,4 @@
-"""Extract PDF/Word/PPT text before provider-assisted material structuring."""
+"""答辩材料文本提取模块：支持从 PDF、DOCX、PPTX 二进制内容中安全提取纯文本。"""
 from io import BytesIO
 import zipfile
 from xml.etree import ElementTree
@@ -7,6 +7,7 @@ from pypdf import PdfReader
 from app.services.common import ServiceError
 
 def extract_text(content,name):
+    """按文件后缀解析 PDF/PPTX/DOCX 并返回截断至 60,000 字符的纯文本，防炸弹包与加密文件。"""
     if name.lower().endswith('.pdf'):
         reader=PdfReader(BytesIO(content))
         if reader.is_encrypted or len(reader.pages)>100: raise ValueError('不支持加密或超过100页的PDF')

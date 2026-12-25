@@ -1,4 +1,4 @@
-"""FastAPI entry point and application lifespan for the interview backend."""
+"""FastAPI 应用入口模块：负责中间件、异常统一包装、路由注册与后台队列生命周期管理。"""
 from contextlib import asynccontextmanager
 import logging
 from fastapi import FastAPI,Request
@@ -20,9 +20,11 @@ from app.services.common import ServiceError,uid
 logger=logging.getLogger(__name__)
 
 def create_app(settings=None,provider=None):
+    """创建并装配 FastAPI 应用实例，支持在测试中注入自定义配置和模型提供方。"""
     settings=settings or Settings.from_env()
     @asynccontextmanager
     async def lifespan(app):
+        """应用启停生命周期钩子：初始化数据库与后台 Orchestrator，退出时优雅停止并刷盘。"""
         settings.prepare()
         database=Database(settings.database_path); database.initialize()
         client=provider or (DemoProvider() if settings.llm_provider=='demo' else DeepSeekProvider(settings))
@@ -39,11 +41,13 @@ def create_app(settings=None,provider=None):
 
     @application.exception_handler(ServiceError)
     async def business_error(request,error):
+        """统一处理业务异常 ServiceError，转换为标准错误响应体并附带必要响应头。"""
         result={'code':error.code,'message':error.message,'requestId':getattr(request.state,'request_id',uid('req'))}
         if error.details: result['details']=error.details
         return JSONResponse(result,status_code=error.status,headers={'Retry-After':'60'} if error.status==429 else {'WWW-Authenticate':'Bearer'} if error.status==401 else {})
 
     async def validation_error(request,error):
+        """将 FastAPI/Pydantic 参数校验错误整理为字段级明细后返回 400。"""
         details=[{'field':'.'.join(str(x) for x in item['loc']),'reason':item['msg']} for item in error.errors()]
         return await business_error(request,ServiceError(400,'VALIDATION_ERROR','请求参数不符合接口约定',details))
     application.add_exception_handler(RequestValidationError,validation_error)
@@ -51,10 +55,12 @@ def create_app(settings=None,provider=None):
 
     @application.exception_handler(HTTPException)
     async def http_error(request,error):
+        """将框架级 HTTP 异常（如 404/405）转换为统一业务错误结构。"""
         return await business_error(request,ServiceError(error.status_code,'NOT_FOUND' if error.status_code==404 else 'HTTP_ERROR','接口不存在' if error.status_code==404 else '请求方法或格式不支持'))
 
     @application.exception_handler(Exception)
     async def unknown_error(request,error):
+        """兜底捕获未预期异常，仅记录异常类名以防日志泄露敏感内容。"""
         logger.error('Request failed: %s',type(error).__name__)
         return await business_error(request,ServiceError(500,'INTERNAL_ERROR','服务暂时异常，请稍后重试'))
 
@@ -62,6 +68,7 @@ def create_app(settings=None,provider=None):
 
     @application.middleware('http')
     async def request_context(request,call_next):
+        """为每个请求分配唯一 X-Request-ID，执行认证接口限流并注入安全响应头。"""
         request.state.request_id=uid('req')
         try:
             if request.method=='POST' and request.url.path in ('/api/v1/auth/login','/api/v1/auth/register','/api/v1/auth/refresh'):
@@ -83,10 +90,12 @@ def create_app(settings=None,provider=None):
 
     @application.get('/health',tags=['服务状态'])
     def health(request:Request):
+        """健康检查接口：返回数据库连通状态、当前模型提供方及注册开关状态。"""
         database_ok=bool(request.app.state.db.one('SELECT 1 AS ok'))
         return {'code':0,'message':'ok','data':{'status':'ok' if database_ok else 'degraded','provider':request.app.state.provider.name,
                 'llmConfigured':request.app.state.provider.name=='demo' or bool(settings.deepseek_api_key),'registrationEnabled':settings.registration_enabled},'requestId':request.state.request_id}
 
     return application
 
+# 默认 ASGI 应用实例（供 uvicorn app.main:app 启动使用）
 app=create_app()

@@ -1,5 +1,9 @@
-"""Material-backed prompts; the model receives these as untrusted reference data."""
+"""答辩材料候选问题生成工具：汇总已确认材料中的预设问题与各阶段兜底问题，供模型参考。"""
+from app.agent.tracing import traceable
+
+@traceable(run_type='retriever',name='tool.defense_material.questions',process_inputs=lambda inputs:{'stage':inputs.get('stage'),'material_count':len((inputs.get('context') or {}).get('materials',[]))})
 def questions(context,stage):
+    """根据当前答辩阶段与会话材料快照返回最多 10 条候选评委提问。"""
     content=[m['parsedContent'] for m in context.get('materials',[])]
     candidates=[q for m in content for q in m.get('possibleQuestions',[])]
     defaults={'presentation':['请概括研究问题、研究方法与主要成果。'],

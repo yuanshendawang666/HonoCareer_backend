@@ -1,14 +1,25 @@
+"""四维评分卡生成与强校验模块：负责演示规则评分，以及对云端模型输出的维度和证据真实性校验。"""
+import logging
 import re
-from app.api.contracts import Scorecard
+from app.agent.tracing import traceable
+from app.api.contracts import Dimension, Scorecard
 from app.services.common import ServiceError
 
+logger=logging.getLogger(__name__)
+_SCORECARD_FIELDS=set(Scorecard.model_fields)
+_DIMENSION_FIELDS=set(Dimension.model_fields)
+
+# 面试模式四个标准评分维度（英文键 -> 中文名）
 DIMENSIONS={'expression_clarity':'表达清晰度','logic':'逻辑性','role_match':'岗位/场景匹配度','adaptability':'应变能力'}
+# 答辩模式四个标准评分维度（英文键 -> 中文名）
 DEFENSE_DIMENSIONS={'topic_value':'选题价值','research_depth':'研究深度','expression':'答辩表达','adaptability':'临场应变'}
 
 def dimensions_for(context):
+    """根据会话模式（interview/defense）返回对应的四维评分字典。"""
     return DEFENSE_DIMENSIONS if context.get('session',{}).get('mode')=='defense' else DIMENSIONS
 
 def demo_scorecard(context):
+    """使用确定性本地规则生成演示评分卡（无用户回答时全维度给 0 分并标注证据不足）。"""
     if context.get('session',{}).get('mode')=='defense':
         answers=[m for m in context['messages'] if m['role']=='user']
         evidence=[m['id'] for m in answers]
@@ -39,21 +50,47 @@ def demo_scorecard(context):
             'summary':'本地规则演示评分：用于验证流程与证据引用，不代表云端 AI 对能力的评估。',
             'actionItems':[suggestions['logic'],suggestions['adaptability']]}
 
+def _project_scorecard(raw):
+    """仅保留 Scorecard 与 Dimension 声明的合法字段，剔除模型附带的说明性额外键（如 evidenceNote）。"""
+    if not isinstance(raw,dict):
+        return raw
+    projected={k:v for k,v in raw.items() if k in _SCORECARD_FIELDS}
+    if isinstance(projected.get('dimensions'),list):
+        projected['dimensions']=[
+            {k:v for k,v in item.items() if k in _DIMENSION_FIELDS} if isinstance(item,dict) else item
+            for item in projected['dimensions']
+        ]
+    return projected
+
+@traceable(run_type='chain',name='tool.scorecard.generate',process_inputs=lambda inputs:{'mode':(inputs.get('context') or {}).get('session',{}).get('mode'),'scene':(inputs.get('context') or {}).get('scene'),'answer_count':sum(1 for m in (inputs.get('context') or {}).get('messages',[]) if m.get('role')=='user')})
 async def generate(provider,context):
+    """调用模型生成评分并执行严格校验（四维键齐全、证据 messageId 真实存在）；偶发解析或格式异常自动静默重试 1 次。"""
     dimensions=dimensions_for(context)
     answers=[m for m in context['messages'] if m['role']=='user']
-    raw=await provider.score(context) if answers else demo_scorecard(context)
-    try:
-        result=Scorecard.model_validate(raw).model_dump()
-        if {d['key'] for d in result['dimensions']}!=set(dimensions): raise ValueError('dimension mismatch')
-        allowed={m['id'] for m in answers}
-        for dimension in result['dimensions']:
-            if set(dimension['evidence'])-allowed: raise ValueError('fabricated evidence')
-            if answers and not dimension['evidence']: raise ValueError('missing evidence')
-            dimension['label']=dimensions[dimension['key']]
-        result['overallScore']=int(sum(d['score'] for d in result['dimensions'])/4+0.5)
-        result['weakPointTags']=[d['key'] for d in result['dimensions'] if d['score']<70]
-        result['evaluationSource']=provider.name if answers else 'insufficient_evidence'
-        return result
-    except ValueError:
-        raise ServiceError(503,'AGENT_UNAVAILABLE','评分格式或证据无效，请重新生成报告') from None
+    attempts=2 if answers else 1
+    for attempt in range(attempts):
+        try:
+            raw=await provider.score(context) if answers else demo_scorecard(context)
+            result=Scorecard.model_validate(_project_scorecard(raw)).model_dump()
+            if {d['key'] for d in result['dimensions']}!=set(dimensions): raise ValueError('dimension mismatch')
+            allowed={m['id'] for m in answers}
+            for dimension in result['dimensions']:
+                if set(dimension['evidence'])-allowed: raise ValueError('fabricated evidence')
+                if answers and not dimension['evidence']: raise ValueError('missing evidence')
+                dimension['label']=dimensions[dimension['key']]
+            result['overallScore']=int(sum(d['score'] for d in result['dimensions'])/4+0.5)
+            result['weakPointTags']=[d['key'] for d in result['dimensions'] if d['score']<70]
+            result['evaluationSource']=provider.name if answers else 'insufficient_evidence'
+            return result
+        except ServiceError as error:
+            # 仅对模型评分响应解析/网络抖动重试，不对限流、鉴权缺 Key 或上游 5xx 重试
+            if attempt+1<attempts and error.message=='评分响应无效，请重新生成报告':
+                logger.warning('Scorecard provider parse failed on attempt %d, retrying once',attempt+1)
+                continue
+            raise
+        except ValueError as error:
+            if attempt+1<attempts:
+                logger.warning('Scorecard validation failed on attempt %d (%s), retrying once',attempt+1,type(error).__name__)
+                continue
+            logger.warning('Scorecard validation failed: %s',type(error).__name__)
+            raise ServiceError(503,'AGENT_UNAVAILABLE','评分格式或证据无效，请重新生成报告') from None
